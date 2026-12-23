@@ -233,14 +233,21 @@ esp_vhci_host_register_callback(const esp_vhci_host_callback_t *callback)
     return ESP_OK;
 }
 
-void
+int
 esp_vhci_host_send_packet(uint8_t *data, uint16_t len)
 {
+    int rc;
+
     if (esp_bt_controller_get_status() != ESP_BT_CONTROLLER_STATUS_ENABLED) {
-        return;
+        return -EIO;
     }
 
-    hci_driver_vhci_tx(data[0], data, len, HCI_DRIVER_DIR_H2C);
+    rc = hci_driver_vhci_tx(data[0], data, len, HCI_DRIVER_DIR_H2C);
+    if ((rc != 0) && (rc != -ENOMEM)) {
+        rc = -EIO;
+    }
+
+    return rc;
 }
 
 bool

@@ -718,8 +718,9 @@ bool esp_vhci_host_check_send_available(void);
  *
  * @param data the packet point
  * @param len the packet length
+ * @return 0 on success or a negative error code when the packet was not sent
  */
-void esp_vhci_host_send_packet(uint8_t *data, uint16_t len);
+int esp_vhci_host_send_packet(uint8_t *data, uint16_t len);
 
 /** @brief esp_vhci_host_register_callback
  * register the vhci reference callback

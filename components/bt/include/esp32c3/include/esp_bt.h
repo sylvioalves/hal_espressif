@@ -985,8 +985,9 @@ bool esp_vhci_host_check_send_available(void);
  *
  * @param[in] data Pointer to the HCI data
  * @param[in] len The HCI data length
+ * @return 0 on success or a negative error code when the packet was not sent
  */
-void esp_vhci_host_send_packet(uint8_t *data, uint16_t len);
+int esp_vhci_host_send_packet(uint8_t *data, uint16_t len);
 
 /**
  * @brief Register the VHCI callback functions defined in `esp_vhci_host_callback` structure.

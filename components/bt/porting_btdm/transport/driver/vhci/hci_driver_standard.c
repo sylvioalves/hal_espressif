@@ -198,7 +198,9 @@ hci_driver_vhci_host_tx(hci_driver_data_type_t data_type, uint8_t *data, uint32_
     switch (data_type) {
     case HCI_DRIVER_TYPE_CMD:
         pkt = btdm_hci_trans_buf_alloc(data_type, 0);
-        assert(pkt);
+        if (!pkt) {
+            return -ENOMEM;
+        }
         //TODO: check if pkt_len is not larger than the allocated one.
         memcpy(pkt->data, &data[1], pkt_len);
         data = (uint8_t *)pkt;
@@ -212,10 +214,13 @@ hci_driver_vhci_host_tx(hci_driver_data_type_t data_type, uint8_t *data, uint32_
 #if UC_BT_CTRL_BLE_IS_ENABLE
         if (!is_bredr && HCI_INTERNAL_CONN_IS_BLE(conn_handle)) {
             struct ble_mbuf *om = ble_msys_get_pkthdr(pkt_len, ESP_HCI_INTERNAL_ACL_MBUF_LEADINGSPCAE);
-            assert(om);
-            int append_rc = ble_mbuf_append(om, &data[1], length - 1);
-            assert(append_rc == 0);
-            (void)append_rc;
+            if (!om) {
+                return -ENOMEM;
+            }
+            if (ble_mbuf_append(om, &data[1], length - 1) != 0) {
+                ble_mbuf_free_chain(om);
+                return -ENOMEM;
+            }
             data = (uint8_t *)om;
             data_source = HCI_DRIVER_LE_ACL;
         }
@@ -223,7 +228,9 @@ hci_driver_vhci_host_tx(hci_driver_data_type_t data_type, uint8_t *data, uint32_
 #if UC_BT_CTRL_BR_EDR_IS_ENABLE
         if (is_bredr) {
             pkt = btdm_hci_trans_buf_alloc(data_type, conn_handle);
-            assert(pkt);
+            if (!pkt) {
+                return -ENOMEM;
+            }
             memcpy(pkt->data, &data[1], pkt_len);
             data = (uint8_t *)pkt;
             data_source = HCI_DRIVER_BREDR_ACL;
@@ -235,7 +242,9 @@ hci_driver_vhci_host_tx(hci_driver_data_type_t data_type, uint8_t *data, uint32_
     case HCI_DRIVER_TYPE_SYNC:
         conn_handle = btdm_get_le16(&data[1]) & HCI_INTERNAL_CONN_MASK;
         pkt = btdm_hci_trans_buf_alloc(data_type, conn_handle);
-        assert(pkt);
+        if (!pkt) {
+            return -ENOMEM;
+        }
         memcpy(pkt->data, &data[1], pkt_len);
         data = (uint8_t *)pkt;
         data_source = HCI_DRIVER_BREDR_SYNC;
@@ -245,7 +254,7 @@ hci_driver_vhci_host_tx(hci_driver_data_type_t data_type, uint8_t *data, uint32_
 #if CONFIG_ESP32_BT_LE_ISO_SUPPORT
         iso_buf = btdm_osal_malloc(pkt_len, BTDM_OSAL_MALLOC_F_INTERNAL);
         if (!iso_buf) {
-            return -1;
+            return -ENOMEM;
         }
         memcpy(iso_buf, &data[1], pkt_len);
         data = iso_buf;
@@ -312,14 +321,21 @@ esp_vhci_host_register_callback(const esp_vhci_host_callback_t *callback)
     return ESP_OK;
 }
 
-void
+int
 esp_vhci_host_send_packet(uint8_t *data, uint16_t len)
 {
+    int rc;
+
     if (esp_bt_controller_get_status() != ESP_BT_CONTROLLER_STATUS_ENABLED) {
-        return;
+        return -EIO;
     }
 
-    hci_driver_vhci_tx(data[0], data, len, HCI_DRIVER_DIR_H2C);
+    rc = hci_driver_vhci_tx(data[0], data, len, HCI_DRIVER_DIR_H2C);
+    if ((rc != 0) && (rc != -ENOMEM)) {
+        rc = -EIO;
+    }
+
+    return rc;
 }
 
 bool

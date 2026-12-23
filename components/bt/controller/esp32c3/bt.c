@@ -1482,16 +1482,18 @@ bool esp_vhci_host_check_send_available(void)
     return API_vhci_host_check_send_available();
 }
 
-void esp_vhci_host_send_packet(uint8_t *data, uint16_t len)
+int esp_vhci_host_send_packet(uint8_t *data, uint16_t len)
 {
     if (btdm_controller_status != ESP_BT_CONTROLLER_STATUS_ENABLED) {
-        return;
+        return -EIO;
     }
     async_wakeup_request(BTDM_ASYNC_WAKEUP_SRC_VHCI);
 
     API_vhci_host_send_packet(data, len);
 
     async_wakeup_request_end(BTDM_ASYNC_WAKEUP_SRC_VHCI);
+
+    return 0;
 }
 
 esp_err_t esp_vhci_host_register_callback(const esp_vhci_host_callback_t *callback)
